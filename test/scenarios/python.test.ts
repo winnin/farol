@@ -85,13 +85,14 @@ const SCENARIOS: Record<string, { classification: Output['classification']; affe
   // Django REST Framework: the viewsets registered on a router included under api/ (urlpatterns is a sum with static()).
   // BrandViewSet (read-only, lookup_field brand_id) has list, retrieve and an @action; get_queryset runs behind all
   // three. The new StatsViewSet has list (ListModelMixin), a list-level @action and a detail @action with an extra
-  // method mapping.
+  // method mapping. The new TagViewSet is on a SimpleRouter(False) (trailing_slash passed by position), names its lookup
+  // with an annotated attribute and gives its @action methods as a tuple.
   'p14-drf-router': {
     classification: 'touches-existing',
     affected: ['GET /api/brands/', 'GET /api/brands/{brand_id}/', 'POST /api/brands/{brand_id}/rename/'],
     check: (o) => {
       expect(o.diagnostics.dynamicRoutes).toEqual([])
-      expect(o.routes.added.map((r) => r.key)).toEqual(['DELETE /api/stats/{pk}/reset-counter/', 'GET /api/stats/', 'GET /api/stats/top/', 'POST /api/stats/{pk}/reset-counter/'])
+      expect(o.routes.added.map((r) => r.key)).toEqual(['DELETE /api/stats/{pk}/reset-counter/', 'GET /api/stats/', 'GET /api/stats/top/', 'GET /internal/tags/{tag_id}', 'POST /api/stats/{pk}/reset-counter/', 'POST /internal/tags/bulk'])
     },
   },
   // Two project classes have a find method; the audit route calls log.find with log: AuditLog annotated, so a change

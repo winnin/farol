@@ -43,7 +43,15 @@
     },
     {
       "code": "route-added",
+      "detail": "new entry point GET /internal/tags/{tag_id} (registered in src/web/urls.py)"
+    },
+    {
+      "code": "route-added",
       "detail": "new entry point POST /api/stats/{pk}/reset-counter/ (registered in src/web/urls.py)"
+    },
+    {
+      "code": "route-added",
+      "detail": "new entry point POST /internal/tags/bulk (registered in src/web/urls.py)"
     }
   ],
   "files": [
@@ -51,15 +59,15 @@
       "path": "src/web/urls.py",
       "status": "modified",
       "role": "source",
-      "linesAdded": 2,
-      "linesRemoved": 1,
+      "linesAdded": 7,
+      "linesRemoved": 2,
       "additive": false
     },
     {
       "path": "src/web/views.py",
       "status": "modified",
       "role": "source",
-      "linesAdded": 19,
+      "linesAdded": 30,
       "linesRemoved": 2,
       "additive": false
     }
@@ -131,8 +139,20 @@
         "hasChildren": false
       },
       {
+        "key": "GET /internal/tags/{tag_id}",
+        "path": "GET /internal/tags/{tag_id}",
+        "entry": "src/web/urls.py",
+        "hasChildren": false
+      },
+      {
         "key": "POST /api/stats/{pk}/reset-counter/",
         "path": "POST /api/stats/{pk}/reset-counter/",
+        "entry": "src/web/urls.py",
+        "hasChildren": false
+      },
+      {
+        "key": "POST /internal/tags/bulk",
+        "path": "POST /internal/tags/bulk",
         "entry": "src/web/urls.py",
         "hasChildren": false
       }

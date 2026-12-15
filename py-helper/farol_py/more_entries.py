@@ -241,7 +241,10 @@ class MoreEntries:
         calls them from the actions), not on the methods of the other routes."""
         decl = self.g.lookup(router)
         constructor = getattr(self.g.decls[decl[0]].node, "value", None) if decl else None
-        trailing = self.f.kwarg(constructor, "trailing_slash") if isinstance(constructor, ast.Call) else None
+        trailing = None
+        if isinstance(constructor, ast.Call):
+            # trailing_slash is also the first positional parameter of both routers: SimpleRouter(False).
+            trailing = self.f.kwarg(constructor, "trailing_slash") or (constructor.args[0] if constructor.args else None)
         slash = "" if isinstance(trailing, ast.Constant) and not trailing.value else "/"
         for module, call in self.registered.get(router, []):
             name_arg = call.args[0] if call.args else self.f.kwarg(call, "prefix")
@@ -289,8 +292,11 @@ class MoreEntries:
             for k in self.members.get(decl.id, []):
                 methods.setdefault(self.g.decls[k].id.rsplit(".", 1)[-1], k)
             for stmt in node.body:
-                if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name) and stmt.targets[0].id in ("lookup_url_kwarg", "lookup_field"):
-                    lookups.setdefault(stmt.targets[0].id, self.f.string(decl.module, stmt.value) or "")
+                # DRF reads the class attribute, so `lookup_field: str = "slug"` counts as well as `lookup_field = "slug"`.
+                target = stmt.targets[0] if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 else stmt.target if isinstance(stmt, ast.AnnAssign) else None
+                value = stmt.value if isinstance(stmt, (ast.Assign, ast.AnnAssign)) else None
+                if isinstance(target, ast.Name) and target.id in ("lookup_url_kwarg", "lookup_field") and value is not None:
+                    lookups.setdefault(target.id, self.f.string(decl.module, value) or "")
             for base in node.bases:
                 project = [b for b in self.g.resolve_expr(decl.module, base) if self.g.decls[b].kind == "class"]
                 if project:
@@ -312,6 +318,7 @@ class MoreEntries:
                 args = dict(zip(("methods", "detail", "url_path"), dec.args)) | {kw.arg: kw.value for kw in dec.keywords if kw.arg}
                 on_detail = args.get("detail")
                 url_path = self.f.string(decl.module, args["url_path"]) if "url_path" in args else name
+                # DRF's action() lowercases each item of any iterable of names; a list or tuple of literals can be read.
                 verbs = ["get"] if "methods" not in args else _strings(args["methods"])
                 if not isinstance(on_detail, ast.Constant) or not isinstance(on_detail.value, bool) or not url_path or not verbs:
                     self.f.problem(decl.module, dec, "DRF @action with a detail, url_path or methods farol cannot read")

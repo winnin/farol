@@ -30,3 +30,14 @@ class StatsViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     @reset.mapping.delete
     def clear(self, request, pk=None):
         return None
+
+
+class TagViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
+    lookup_field: str = "tag_id"
+
+    def get_queryset(self):
+        return all_brands()
+
+    @action(detail=False, methods=("post",))
+    def bulk(self, request):
+        return all_brands()
