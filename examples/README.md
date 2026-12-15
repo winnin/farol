@@ -211,8 +211,9 @@ govulncheck -json ./... > reports/govulncheck.json
 
 ## Python
 
-FastAPI and Flask (apps, routers and blueprints with prefixes), Django URLs, MCP tools/resources/prompts, Celery tasks,
-Temporal workflows and activities, Prefect flows and `if __name__ == "__main__"` scripts. farol parses the code with
+FastAPI and Flask (apps, routers and blueprints with prefixes), Django URLs and Django REST Framework routers, MCP
+tools/resources/prompts, Celery tasks, Temporal workflows and activities, Prefect flows and `if __name__ == "__main__"`
+scripts. farol parses the code with
 Python's own `ast`; it never imports it.
 
 ```json

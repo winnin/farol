@@ -1,0 +1,186 @@
+{
+  "schemaVersion": 1,
+  "surface": "backend",
+  "tool": {
+    "name": "farol",
+    "version": "<version>"
+  },
+  "repo": null,
+  "pr": null,
+  "base": {
+    "ref": "main",
+    "sha": "<base>"
+  },
+  "mergeBase": "<base>",
+  "head": {
+    "ref": "feature",
+    "sha": "<head>"
+  },
+  "analyzedAt": "2026-01-15T12:00:00.000Z",
+  "classification": "unknown",
+  "reasons": [
+    {
+      "code": "dynamic-route",
+      "file": "src/web/urls.py",
+      "detail": "line 16: DRF router with a trailing_slash farol cannot read"
+    },
+    {
+      "code": "existing-file-unreachable",
+      "file": "src/web/urls.py",
+      "detail": "module web.urls.<module> changed; no entry point reaches it"
+    },
+    {
+      "code": "route-added",
+      "detail": "new entry point GET /internal/brands (registered in src/web/urls.py)"
+    },
+    {
+      "code": "route-added",
+      "detail": "new entry point GET /internal/brands/{brand_id} (registered in src/web/urls.py)"
+    },
+    {
+      "code": "route-added",
+      "detail": "new entry point POST /internal/brands/{brand_id}/rename (registered in src/web/urls.py)"
+    }
+  ],
+  "files": [
+    {
+      "path": "src/web/urls.py",
+      "status": "modified",
+      "role": "source",
+      "linesAdded": 11,
+      "linesRemoved": 1,
+      "additive": false
+    }
+  ],
+  "ignoredFiles": [],
+  "dependencies": {
+    "manifests": [],
+    "lockfiles": [],
+    "changes": [],
+    "summary": {
+      "critical": 0,
+      "major": 0,
+      "minor": 0,
+      "patch": 0,
+      "added": 0,
+      "removed": 0
+    }
+  },
+  "risk": {
+    "totalPages": 8,
+    "files": [
+      {
+        "path": "src/web/urls.py",
+        "change": "modified",
+        "level": "low",
+        "directImporters": 0,
+        "transitiveDependents": 0,
+        "centrality": 0,
+        "pagesReached": 0,
+        "routesReached": 0,
+        "why": "nothing imports it"
+      }
+    ],
+    "summary": {
+      "high": 0,
+      "medium": 0,
+      "low": 1
+    }
+  },
+  "routes": {
+    "added": [
+      {
+        "key": "GET /internal/brands",
+        "path": "GET /internal/brands",
+        "entry": "src/web/urls.py",
+        "hasChildren": false
+      },
+      {
+        "key": "GET /internal/brands/{brand_id}",
+        "path": "GET /internal/brands/{brand_id}",
+        "entry": "src/web/urls.py",
+        "hasChildren": false
+      },
+      {
+        "key": "POST /internal/brands/{brand_id}/rename",
+        "path": "POST /internal/brands/{brand_id}/rename",
+        "entry": "src/web/urls.py",
+        "hasChildren": false
+      }
+    ],
+    "affected": [],
+    "disconnectedNewFiles": []
+  },
+  "signals": {
+    "coverage": {
+      "status": "not-provided",
+      "message": "no coverage report given (--coverage or signals.coverage)",
+      "files": [],
+      "total": null,
+      "ignoredFiles": []
+    },
+    "lint": {
+      "status": "not-provided",
+      "message": "no ruff report given (--eslint or signals.eslint)",
+      "changedLines": null,
+      "otherLines": null,
+      "findings": [],
+      "omittedFindings": 0
+    },
+    "security": {
+      "status": "not-provided",
+      "findings": [],
+      "summary": {
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "message": "Python files are checked by flake8-bandit: give a ruff JSON report (with the S rules selected) as the lint report"
+    },
+    "vulnerabilities": {
+      "status": "not-provided",
+      "message": "no audit report given (--audit or signals.audit)",
+      "related": [],
+      "total": null
+    },
+    "suppressions": {
+      "status": "ok",
+      "items": []
+    },
+    "testsModified": {
+      "status": "ok",
+      "files": []
+    }
+  },
+  "diagnostics": {
+    "unresolvedImports": [],
+    "dynamicRoutes": [
+      {
+        "file": "src/web/urls.py",
+        "line": 16,
+        "detail": "DRF router with a trailing_slash farol cannot read"
+      }
+    ],
+    "parseErrors": [],
+    "timingsMs": {
+      "diff": 0,
+      "helperSetup": 0,
+      "helperRead": 0,
+      "base": 0,
+      "classify": 0,
+      "signals": 0,
+      "diffs": 0
+    },
+    "error": null
+  },
+  "review": null,
+  "contracts": {
+    "readable": 4,
+    "entries": [],
+    "summary": {
+      "breaking": 0,
+      "dangerous": 0,
+      "safe": 0
+    }
+  }
+}

@@ -82,6 +82,50 @@ const SCENARIOS: Record<string, { classification: Output['classification']; affe
     classification: 'touches-existing',
     affected: ['ACTIVITY load_brand', 'ANY /brands/<str:brand_id>/', 'TOOL brand', 'WORKFLOW BrandWorkflow', 'legacy DELETE /legacy/brands/<brand_id>', 'legacy GET /legacy/brands/<brand_id>', 'shop GET /brands/{brand_id}'],
   },
+  // Django REST Framework: the viewsets registered on a router included under api/ (urlpatterns is a sum with static()).
+  // BrandViewSet (read-only, lookup_field brand_id) has list, retrieve and an @action; get_queryset runs behind all
+  // three. The new StatsViewSet has list (ListModelMixin), a list-level @action and a detail @action with an extra
+  // method mapping. The new TagViewSet is on a SimpleRouter(False) (trailing_slash passed by position), names its lookup
+  // with an annotated attribute and gives its @action methods as a tuple.
+  'p14-drf-router': {
+    classification: 'touches-existing',
+    affected: ['GET /api/brands/', 'GET /api/brands/{brand_id}/', 'POST /api/brands/{brand_id}/rename/'],
+    check: (o) => {
+      expect(o.diagnostics.dynamicRoutes).toEqual([])
+      expect(o.routes.added.map((r) => r.key)).toEqual(['DELETE /api/stats/{pk}/reset-counter/', 'GET /api/stats/', 'GET /api/stats/top/', 'GET /internal/tags/{tag_id}', 'POST /api/stats/{pk}/reset-counter/', 'POST /internal/tags/bulk'])
+    },
+  },
+  // Django REST Framework, fail closed: a viewset built by a function (`read_only(all_brands)`), passed as is or through a
+  // module variable, has actions farol cannot know, so its register() is a route farol cannot read and the PR is
+  // unknown. A viewset class imported from a package is read like a base class from outside the project: every standard
+  // action.
+  'p15-drf-unread-viewset': {
+    classification: 'unknown',
+    affected: [],
+    check: (o) => {
+      expect(o.diagnostics.dynamicRoutes.map((d) => [d.file, d.line])).toEqual([['src/web/urls.py', 13], ['src/web/urls.py', 14]])
+      expect(o.routes.added.map((r) => r.key)).toEqual(['DELETE /api/notifications/{pk}/', 'GET /api/notifications/', 'GET /api/notifications/{pk}/', 'PATCH /api/notifications/{pk}/', 'POST /api/notifications/', 'PUT /api/notifications/{pk}/'])
+    },
+  },
+  // Django REST Framework, fail closed: a trailing_slash read from a module constant (`SimpleRouter(NO_SLASH)`) drops the
+  // slash; one that is neither a literal nor a module constant (`settings.APPEND_SLASH`) gives URLs farol cannot know, so
+  // that router's routes are a route farol cannot read and the PR is unknown.
+  'p16-drf-trailing-slash': {
+    classification: 'unknown',
+    affected: [],
+    check: (o) => {
+      expect(o.diagnostics.dynamicRoutes.map((d) => [d.file, d.line])).toEqual([['src/web/urls.py', 16]])
+      expect(o.routes.added.map((r) => r.key)).toEqual(['GET /internal/brands', 'GET /internal/brands/{brand_id}', 'POST /internal/brands/{brand_id}/rename'])
+    },
+  },
+  // Django REST Framework, several project base classes: a viewset's methods resolve in Python's method resolution
+  // order (C3). BrandViewSet(SoftDeleteMixin, ArchiveMixin, ModelViewSet) runs AuditMixin.destroy, the base of
+  // SoftDeleteMixin, not ArchiveMixin.destroy; ReportViewSet(PagedReport, CachedReport), both based on ReportBase, runs
+  // CachedReport.list, not ReportBase.list. The PR changes AuditMixin.destroy and CachedReport.list.
+  'p17-drf-viewset-mro': {
+    classification: 'touches-existing',
+    affected: ['DELETE /api/brands/{pk}/', 'GET /api/reports/'],
+  },
   // Two project classes have a find method; the audit route calls log.find with log: AuditLog annotated, so a change
   // to BrandService.find does not reach it (name-based resolution would).
   'p8-typed-calls': { classification: 'touches-existing', affected: ['GET /brands/{brand_id}'] },
