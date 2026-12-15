@@ -82,6 +82,18 @@ const SCENARIOS: Record<string, { classification: Output['classification']; affe
     classification: 'touches-existing',
     affected: ['ACTIVITY load_brand', 'ANY /brands/<str:brand_id>/', 'TOOL brand', 'WORKFLOW BrandWorkflow', 'legacy DELETE /legacy/brands/<brand_id>', 'legacy GET /legacy/brands/<brand_id>', 'shop GET /brands/{brand_id}'],
   },
+  // Django REST Framework: the viewsets registered on a router included under api/ (urlpatterns is a sum with static()).
+  // BrandViewSet (read-only, lookup_field brand_id) has list, retrieve and an @action; get_queryset runs behind all
+  // three. The new StatsViewSet has list (ListModelMixin), a list-level @action and a detail @action with an extra
+  // method mapping.
+  'p14-drf-router': {
+    classification: 'touches-existing',
+    affected: ['GET /api/brands/', 'GET /api/brands/{brand_id}/', 'POST /api/brands/{brand_id}/rename/'],
+    check: (o) => {
+      expect(o.diagnostics.dynamicRoutes).toEqual([])
+      expect(o.routes.added.map((r) => r.key)).toEqual(['DELETE /api/stats/{pk}/reset-counter/', 'GET /api/stats/', 'GET /api/stats/top/', 'POST /api/stats/{pk}/reset-counter/'])
+    },
+  },
   // Two project classes have a find method; the audit route calls log.find with log: AuditLog annotated, so a change
   // to BrandService.find does not reach it (name-based resolution would).
   'p8-typed-calls': { classification: 'touches-existing', affected: ['GET /brands/{brand_id}'] },
