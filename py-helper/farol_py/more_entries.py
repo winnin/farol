@@ -250,11 +250,14 @@ class MoreEntries:
             name_arg = call.args[0] if call.args else self.f.kwarg(call, "prefix")
             viewset = call.args[1] if len(call.args) > 1 else self.f.kwarg(call, "viewset")
             name = self.f.string(module, name_arg) if name_arg is not None else None
-            if name is None or viewset is None:
+            found = [c for c in self.g.resolve_expr(module, viewset) if self.g.decls[c].kind == "class"] if viewset is not None else []
+            # A viewset class imported from a package counts as a base class from outside the project does. Anything
+            # else that is no project class (`make_viewset()`, a variable) has actions farol cannot know: fail closed.
+            outside = self.outside(module, viewset) if viewset is not None and not found else None
+            if name is None or not (found or outside):
                 self.f.problem(module, call, "DRF router register() with a prefix or viewset farol cannot read")
                 continue
-            found = [c for c in self.g.resolve_expr(module, viewset) if self.g.decls[c].kind == "class"]
-            classes, methods, provided, lookup = self.viewset(found[0]) if found else ([], {}, DRF_STANDARD, "pk")
+            classes, methods, provided, lookup = self.viewset(found[0]) if found else ([], {}, DRF_PROVIDED.get(outside or "", DRF_STANDARD), "pk")
             actions = self.drf_actions(methods)
             routed = {k for *_, k in actions} | {methods[a] for a in DRF_STANDARD if a in methods}
             common = classes + [k for k in methods.values() if k not in routed] + anchors
@@ -265,6 +268,20 @@ class MoreEntries:
                     self.drf_entry(module, call, prefix, name, verb, tail, common + ([methods[action]] if action in methods else []))
             for verb, on_detail, url_path, k in actions:
                 self.drf_entry(module, call, prefix, name, verb, (detail if on_detail else "") + f"/{url_path}{slash}", [*common, k])
+
+    def outside(self, module: Module, expr: ast.expr) -> str | None:
+        """The dotted name an expression imports from outside the project (through re-exports), else None."""
+        name = self.f.qualified(module, expr)
+        for _ in range(6):
+            if name is None:
+                return None
+            owner, _, attr = name.rpartition(".")
+            mod = self.g.modules.get(owner)
+            if mod is None:
+                parts = name.split(".")
+                return None if any(".".join(parts[:n]) in self.g.modules for n in range(1, len(parts))) else name
+            name = mod.imports.get(attr)
+        return None
 
     def drf_entry(self, module: Module, call: ast.Call, prefix: str, name: str, verb: str, tail: str, anchors: list[int]) -> None:
         # DRF drops the leading slash of the routes of an empty prefix (`register("", ViewSet)`).

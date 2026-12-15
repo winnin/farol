@@ -95,6 +95,18 @@ const SCENARIOS: Record<string, { classification: Output['classification']; affe
       expect(o.routes.added.map((r) => r.key)).toEqual(['DELETE /api/stats/{pk}/reset-counter/', 'GET /api/stats/', 'GET /api/stats/top/', 'GET /internal/tags/{tag_id}', 'POST /api/stats/{pk}/reset-counter/', 'POST /internal/tags/bulk'])
     },
   },
+  // Django REST Framework, fail closed: a viewset built by a function (`read_only(all_brands)`), passed as is or through a
+  // module variable, has actions farol cannot know, so its register() is a route farol cannot read and the PR is
+  // unknown. A viewset class imported from a package is read like a base class from outside the project: every standard
+  // action.
+  'p15-drf-unread-viewset': {
+    classification: 'unknown',
+    affected: [],
+    check: (o) => {
+      expect(o.diagnostics.dynamicRoutes.map((d) => [d.file, d.line])).toEqual([['src/web/urls.py', 13], ['src/web/urls.py', 14]])
+      expect(o.routes.added.map((r) => r.key)).toEqual(['DELETE /api/notifications/{pk}/', 'GET /api/notifications/', 'GET /api/notifications/{pk}/', 'PATCH /api/notifications/{pk}/', 'POST /api/notifications/', 'PUT /api/notifications/{pk}/'])
+    },
+  },
   // Two project classes have a find method; the audit route calls log.find with log: AuditLog annotated, so a change
   // to BrandService.find does not reach it (name-based resolution would).
   'p8-typed-calls': { classification: 'touches-existing', affected: ['GET /brands/{brand_id}'] },
