@@ -107,6 +107,25 @@ const SCENARIOS: Record<string, { classification: Output['classification']; affe
       expect(o.routes.added.map((r) => r.key)).toEqual(['DELETE /api/notifications/{pk}/', 'GET /api/notifications/', 'GET /api/notifications/{pk}/', 'PATCH /api/notifications/{pk}/', 'POST /api/notifications/', 'PUT /api/notifications/{pk}/'])
     },
   },
+  // Django REST Framework, fail closed: a trailing_slash read from a module constant (`SimpleRouter(NO_SLASH)`) drops the
+  // slash; one that is neither a literal nor a module constant (`settings.APPEND_SLASH`) gives URLs farol cannot know, so
+  // that router's routes are a route farol cannot read and the PR is unknown.
+  'p16-drf-trailing-slash': {
+    classification: 'unknown',
+    affected: [],
+    check: (o) => {
+      expect(o.diagnostics.dynamicRoutes.map((d) => [d.file, d.line])).toEqual([['src/web/urls.py', 16]])
+      expect(o.routes.added.map((r) => r.key)).toEqual(['GET /internal/brands', 'GET /internal/brands/{brand_id}', 'POST /internal/brands/{brand_id}/rename'])
+    },
+  },
+  // Django REST Framework, several project base classes: a viewset's methods resolve in Python's method resolution
+  // order (C3). BrandViewSet(SoftDeleteMixin, ArchiveMixin, ModelViewSet) runs AuditMixin.destroy, the base of
+  // SoftDeleteMixin, not ArchiveMixin.destroy; ReportViewSet(PagedReport, CachedReport), both based on ReportBase, runs
+  // CachedReport.list, not ReportBase.list. The PR changes AuditMixin.destroy and CachedReport.list.
+  'p17-drf-viewset-mro': {
+    classification: 'touches-existing',
+    affected: ['DELETE /api/brands/{pk}/', 'GET /api/reports/'],
+  },
   // Two project classes have a find method; the audit route calls log.find with log: AuditLog annotated, so a change
   // to BrandService.find does not reach it (name-based resolution would).
   'p8-typed-calls': { classification: 'touches-existing', affected: ['GET /brands/{brand_id}'] },

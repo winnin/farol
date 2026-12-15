@@ -85,18 +85,22 @@ class RouteFinder:
             depth += 1
         return None
 
+    def constant(self, module: Module, expr: ast.expr) -> ast.Constant | None:
+        """A literal, or the literal a module constant holds when the expression names one (through imports)."""
+        if isinstance(expr, ast.Constant):
+            return expr
+        if isinstance(expr, ast.Name):
+            for i in self.g.resolve_name(module, expr.id):
+                node = self.g.decls[i].node
+                if isinstance(node, (ast.Assign, ast.AnnAssign)) and isinstance(node.value, ast.Constant):
+                    return node.value
+        return None
+
     def string(self, module: Module, expr: ast.expr | None) -> str | None:
         if expr is None:
             return ""
-        if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
-            return expr.value
-        if isinstance(expr, ast.Name):
-            ids = self.g.resolve_name(module, expr.id)
-            for i in ids:
-                node = self.g.decls[i].node
-                if isinstance(node, (ast.Assign, ast.AnnAssign)) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
-                    return node.value.value
-        return None
+        found = self.constant(module, expr)
+        return found.value if found is not None and isinstance(found.value, str) else None
 
     def setting(self, module: Module, expr: ast.expr) -> str | None:
         """`settings.API_V1_STR`: the string default of that attribute in the class of a module-level instance of a

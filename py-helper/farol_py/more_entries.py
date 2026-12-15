@@ -240,12 +240,20 @@ class MoreEntries:
         method, the viewset's classes and its other methods (get_queryset, get_serializer_class, perform_create…: DRF
         calls them from the actions), not on the methods of the other routes."""
         decl = self.g.lookup(router)
-        constructor = getattr(self.g.decls[decl[0]].node, "value", None) if decl else None
-        trailing = None
-        if isinstance(constructor, ast.Call):
-            # trailing_slash is also the first positional parameter of both routers: SimpleRouter(False).
+        made = self.g.decls[decl[0]] if decl else None
+        constructor = getattr(made.node, "value", None) if made else None
+        slash = "/"
+        if made and isinstance(constructor, ast.Call):
+            # trailing_slash is also the first positional parameter of both routers: SimpleRouter(False). DRF adds the
+            # slash when it is truthy; a value that is neither a literal nor a module constant gives URLs farol cannot
+            # know, so the router's routes are a route farol cannot read (fail closed).
             trailing = self.f.kwarg(constructor, "trailing_slash") or (constructor.args[0] if constructor.args else None)
-        slash = "" if isinstance(trailing, ast.Constant) and not trailing.value else "/"
+            if trailing is not None:
+                value = self.f.constant(made.module, trailing)
+                if value is None:
+                    self.f.problem(made.module, constructor, "DRF router with a trailing_slash farol cannot read")
+                    return
+                slash = "/" if value.value else ""
         for module, call in self.registered.get(router, []):
             name_arg = call.args[0] if call.args else self.f.kwarg(call, "prefix")
             viewset = call.args[1] if len(call.args) > 1 else self.f.kwarg(call, "viewset")
@@ -289,19 +297,14 @@ class MoreEntries:
         self.entries.append(_entry(f"{verb.upper()} {path}", module, call.lineno, "http", anchors, _hash(call)))
 
     def viewset(self, cls: int) -> tuple[list[int], dict[str, int], frozenset[str], str]:
-        """A viewset class and its project base classes, their methods (the nearest definition of each name), the
-        standard actions of its base classes outside the project, and its URL lookup (lookup_url_kwarg or lookup_field,
-        else pk)."""
-        classes: list[int] = []
+        """A viewset class and its project base classes, their methods (the definition of each name Python's method
+        resolution order finds first), the standard actions of its base classes outside the project, and its URL lookup
+        (lookup_url_kwarg or lookup_field, else pk)."""
+        classes = self.mro(cls)
         methods: dict[str, int] = {}
         provided: set[str] = set()
         lookups: dict[str, str] = {}
-        todo = [cls]
-        while todo:
-            c = todo.pop(0)
-            if c in classes:
-                continue
-            classes.append(c)
+        for c in classes:
             decl = self.g.decls[c]
             node = decl.node
             if not isinstance(node, ast.ClassDef):
@@ -315,12 +318,28 @@ class MoreEntries:
                 if isinstance(target, ast.Name) and target.id in ("lookup_url_kwarg", "lookup_field") and value is not None:
                     lookups.setdefault(target.id, self.f.string(decl.module, value) or "")
             for base in node.bases:
-                project = [b for b in self.g.resolve_expr(decl.module, base) if self.g.decls[b].kind == "class"]
-                if project:
-                    todo.append(project[0])
-                elif not (isinstance(base, ast.Name) and base.id in BUILTINS):
+                if self.project_class(decl.module, base) is None and not (isinstance(base, ast.Name) and base.id in BUILTINS):
                     provided |= DRF_PROVIDED.get(self.f.qualified(decl.module, base) or "", DRF_STANDARD)
         return classes, methods, frozenset(provided), lookups.get("lookup_url_kwarg") or lookups.get("lookup_field") or "pk"
+
+    def project_class(self, module: Module, expr: ast.expr) -> int | None:
+        return next((c for c in self.g.resolve_expr(module, expr) if self.g.decls[c].kind == "class"), None)
+
+    def mro(self, cls: int, seen: tuple[int, ...] = ()) -> list[int]:
+        """A class and its project base classes in Python's method resolution order (C3). Neither a breadth-first nor a
+        depth-first walk of the bases follows it once a class has several: for `class V(A, B)`, Python looks in A, Base,
+        B when only A derives from Base, and in A, B, Base when both do. Classes outside the project are left out: farol
+        does not see their bases."""
+        decl = self.g.decls[cls]
+        bases = [b for b in (self.project_class(decl.module, e) for e in getattr(decl.node, "bases", [])) if b is not None and b not in (*seen, cls)]
+        seqs = [self.mro(b, (*seen, cls)) for b in bases] + [bases]
+        out = [cls]
+        while seqs := [s for s in seqs if s]:
+            # The first head that is in no other tail. Python rejects a class where there is none; any order does then.
+            head = next((s[0] for s in seqs if not any(s[0] in t[1:] for t in seqs)), seqs[0][0])
+            out.append(head)
+            seqs = [[c for c in s if c != head] for s in seqs]
+        return out
 
     def drf_actions(self, methods: dict[str, int]) -> list[tuple[str, bool, str, int]]:
         """Routes of the `@action` methods and of the `@<action>.mapping.<method>` methods of a viewset: (HTTP method,
